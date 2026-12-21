@@ -150,9 +150,9 @@ object CrosswordEngine {
         }.distinctBy { it.word }
         val words = allWords.filter { item ->
             when (difficulty) {
-                PuzzleDifficulty.EASY -> item.word.length in 2..4
-                PuzzleDifficulty.MEDIUM -> item.word.length in 5..6
-                PuzzleDifficulty.HARD -> item.word.length >= 7
+                PuzzleDifficulty.EASY -> item.word.length in 2..5
+                PuzzleDifficulty.MEDIUM -> item.word.length in 4..7
+                PuzzleDifficulty.HARD -> item.word.length >= 6
             }
         }.ifEmpty { allWords }.shuffled(random).sortedByDescending { it.word.length }
 
@@ -165,14 +165,14 @@ object CrosswordEngine {
         // Prioritize a fuller, playable crossword: allow more intersecting entries
         // and do not stop generation while most of the grid is still black.
         val maxWords = when {
-            size <= 11 -> 24
-            size <= 13 -> 32
-            else -> 42
+            size <= 11 -> 36
+            size <= 13 -> 48
+            else -> 60
         }
         val maxFillRatio = when {
-            size <= 11 -> 0.78
-            size <= 13 -> 0.80
-            else -> 0.82
+            size <= 11 -> 0.90
+            size <= 13 -> 0.91
+            else -> 0.92
         }
         val maxFilledCells = (size * size * maxFillRatio).toInt()
         var progress = true
