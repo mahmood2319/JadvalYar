@@ -158,7 +158,7 @@ object CrosswordEngine {
             progress = false
             val candidates = remaining.toList()
             for (word in candidates) {
-                val options = findPlacements(grid, word, size, random)
+                val options = findPlacements(grid, word, size, random, placed)
                 val best = options.maxByOrNull { it.score }
                 if (best != null) {
                     for (i in word.word.indices) {
@@ -174,8 +174,13 @@ object CrosswordEngine {
         }
 
         val sorted = placed.sortedWith(compareBy<Placement> { it.row }.thenBy { it.col }.thenBy { it.direction.ordinal })
-        val numbered = sorted.mapIndexed { index, p ->
-            ClueEntry(p.source.word, p.source.clue, p.direction, p.row, p.col, index + 1)
+        val numberByStart = linkedMapOf<Int, Int>()
+        sorted.forEach { p ->
+            val key = p.row * size + p.col
+            if (key !in numberByStart) numberByStart[key] = numberByStart.size + 1
+        }
+        val numbered = sorted.map { p ->
+            ClueEntry(p.source.word, p.source.clue, p.direction, p.row, p.col, numberByStart[p.row * size + p.col] ?: 0)
         }
         return CrosswordPuzzle(size, grid, numbered)
     }
@@ -184,7 +189,8 @@ object CrosswordEngine {
         grid: Array<Array<Char?>>,
         word: WordClue,
         size: Int,
-        random: Random
+        random: Random,
+        placed: List<Placement>
     ): List<Placement> {
         val options = mutableListOf<Placement>()
         for (r in 0 until size) for (c in 0 until size) {
@@ -195,11 +201,18 @@ object CrosswordEngine {
                     val startR = r - if (direction == WordDirection.DOWN) i else 0
                     val startC = c - if (direction == WordDirection.ACROSS) i else 0
                     if (!isValid(grid, word.word, startR, startC, direction, size)) continue
-                    val crossings = word.word.indices.count { j ->
-                        val rr = startR + if (direction == WordDirection.DOWN) j else 0
-                        val cc = startC + if (direction == WordDirection.ACROSS) j else 0
-                        grid[rr][cc] != null
-                    }
+                    val crossingCoordinates = word.word.indices.map { j ->
+                        (startR + if (direction == WordDirection.DOWN) j else 0) to
+                            (startC + if (direction == WordDirection.ACROSS) j else 0)
+                    }.filter { (rr, cc) -> grid[rr][cc] != null }
+                    val perpendicularCells = placed.filter { it.direction != direction }.flatMap { p ->
+                        p.source.word.indices.map { j ->
+                            (p.row + if (p.direction == WordDirection.DOWN) j else 0) to
+                                (p.col + if (p.direction == WordDirection.ACROSS) j else 0)
+                        }
+                    }.toSet()
+                    if (crossingCoordinates.any { it !in perpendicularCells }) continue
+                    val crossings = crossingCoordinates.count { it in perpendicularCells }
                     if (crossings == 0) continue
                     val center = size / 2
                     val distance = kotlin.math.abs(startR - center) + kotlin.math.abs(startC - center)
