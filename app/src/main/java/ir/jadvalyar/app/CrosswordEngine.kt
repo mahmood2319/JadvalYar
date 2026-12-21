@@ -162,13 +162,33 @@ object CrosswordEngine {
         placed += Placement(size / 2, firstCol, WordDirection.ACROSS, first, 0, 0)
 
         val remaining = words.filterNot { it.word == first.word }.toMutableList()
+        // Keep traditional crosswords airy instead of filling nearly every cell.
+        val maxWords = when {
+            size <= 11 -> 10
+            size <= 13 -> 14
+            else -> 18
+        }
+        val maxFillRatio = when {
+            size <= 11 -> 0.42
+            size <= 13 -> 0.46
+            else -> 0.48
+        }
+        val maxFilledCells = (size * size * maxFillRatio).toInt()
         var progress = true
-        while (remaining.isNotEmpty() && progress && placed.size < 24) {
+        while (remaining.isNotEmpty() && progress && placed.size < maxWords) {
             progress = false
             val candidates = remaining.toList()
             for (word in candidates) {
+                if (placed.size >= maxWords) break
                 val options = findPlacements(grid, word, size, random, placed)
-                val best = options.maxByOrNull { it.score }
+                val best = options.sortedByDescending { it.score }.firstOrNull { candidate ->
+                    val addedCells = word.word.indices.count { i ->
+                        val rr = candidate.row + if (candidate.direction == WordDirection.DOWN) i else 0
+                        val cc = candidate.col + if (candidate.direction == WordDirection.ACROSS) i else 0
+                        grid[rr][cc] == null
+                    }
+                    occupiedCellCount(grid) + addedCells <= maxFilledCells
+                }
                 if (best != null) {
                     for (i in word.word.indices) {
                         val r = best.row + if (best.direction == WordDirection.DOWN) i else 0
@@ -268,6 +288,9 @@ object CrosswordEngine {
         }
         return true
     }
+
+    private fun occupiedCellCount(grid: Array<Array<Char?>>): Int =
+        grid.sumOf { row -> row.count { it != null } }
 
     private fun normalize(value: String): String =
         value.replace("‌", "").replace("ي", "ی").replace("ك", "ک").trim()
