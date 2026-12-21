@@ -4,6 +4,8 @@ import kotlin.random.Random
 
 enum class WordDirection { ACROSS, DOWN }
 
+enum class PuzzleDifficulty(val label: String) { EASY("ساده"), MEDIUM("متوسط"), HARD("سخت") }
+
 data class ClueEntry(
     val word: String,
     val clue: String,
@@ -138,14 +140,21 @@ object CrosswordEngine {
         WordClue("پاسخ", "جواب یک پرسش")
     )
 
-    fun generate(size: Int = 15, seed: Long = System.nanoTime()): CrosswordPuzzle {
+    fun generate(size: Int = 11, difficulty: PuzzleDifficulty = PuzzleDifficulty.MEDIUM, seed: Long = System.nanoTime()): CrosswordPuzzle {
         val random = Random(seed)
         val grid = Array(size) { arrayOfNulls<Char>(size) }
         val placed = mutableListOf<Placement>()
-        val words = bank.mapNotNull { item ->
+        val allWords = bank.mapNotNull { item ->
             val normalized = normalize(item.word)
             if (normalized.length in 2..size && normalized.all { it in 'آ'..'ی' || it == 'ء' }) WordClue(normalized, item.clue) else null
-        }.distinctBy { it.word }.shuffled(random).sortedByDescending { it.word.length }
+        }.distinctBy { it.word }
+        val words = allWords.filter { item ->
+            when (difficulty) {
+                PuzzleDifficulty.EASY -> item.word.length in 2..4
+                PuzzleDifficulty.MEDIUM -> item.word.length in 5..6
+                PuzzleDifficulty.HARD -> item.word.length >= 7
+            }
+        }.ifEmpty { allWords }.shuffled(random).sortedByDescending { it.word.length }
 
         val first = words.firstOrNull { it.word.length <= size } ?: WordClue("جدول", "بازی واژه‌های متقاطع")
         val firstCol = (size - first.word.length) / 2
