@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -56,7 +57,7 @@ fun JadvalYarScreen() {
     val activeCells = remember(puzzle, selectedEntryIndex) {
         activeEntry?.let { entryCells(it, puzzle.size) }?.toSet() ?: emptySet()
     }
-    val cellSize = when (puzzle.size) { 11 -> 29.dp; 13 -> 25.dp; else -> 21.dp }
+    val cellSize = 30.dp
 
     fun selectEntry(index: Int) {
         if (index in puzzle.entries.indices) {
@@ -119,35 +120,40 @@ fun JadvalYarScreen() {
                 }
                 Spacer(Modifier.height(8.dp))
 
-                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(10.dp)) {
-                    Column(Modifier.padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        for (r in 0 until puzzle.size) {
-                            Row {
-                                for (c in 0 until puzzle.size) {
-                                    val index = r * puzzle.size + c
-                                    val isOpen = puzzle.solution[r][c] != null
-                                    val isSelected = index == selectedCell
-                                    val inWord = index in activeCells
-                                    Box(
-                                        Modifier.size(cellSize).padding(0.5.dp)
-                                            .background(when {
-                                                !isOpen -> ink
-                                                isSelected -> Color(0xFFFFD58A)
-                                                inWord -> Color(0xFFFFF0D5)
-                                                else -> Color.White
-                                            })
-                                            .border(0.5.dp, Color(0xFFB9B2A8))
-                                            .clickable(enabled = isOpen) {
-                                                selectedCell = index
-                                                val match = puzzle.entries.indexOfFirst { entry ->
-                                                    entry.direction == activeEntry?.direction && index in entryCells(entry, puzzle.size)
-                                                }.takeIf { it >= 0 } ?: puzzle.entries.indexOfFirst { index in entryCells(it, puzzle.size) }
-                                                if (match >= 0) selectEntry(match)
-                                                selectedCell = index
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        if (isOpen) Text(entered[index]?.toString() ?: "", fontSize = if (puzzle.size == 11) 14.sp else 11.sp, fontWeight = FontWeight.Bold, color = ink)
+                Box(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(10.dp)) {
+                        Column(Modifier.padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            for (r in 0 until puzzle.size) {
+                                Row {
+                                    for (c in 0 until puzzle.size) {
+                                        val index = r * puzzle.size + c
+                                        val isOpen = puzzle.solution[r][c] != null
+                                        val isSelected = index == selectedCell
+                                        val inWord = index in activeCells
+                                        Box(
+                                            Modifier.size(cellSize).padding(0.5.dp)
+                                                .background(when {
+                                                    !isOpen -> ink
+                                                    isSelected -> Color(0xFFFFD58A)
+                                                    inWord -> Color(0xFFFFF0D5)
+                                                    else -> Color.White
+                                                })
+                                                .border(0.5.dp, Color(0xFFB9B2A8))
+                                                .clickable(enabled = isOpen) {
+                                                    selectedCell = index
+                                                    val match = puzzle.entries.indexOfFirst { entry ->
+                                                        entry.direction == activeEntry?.direction && index in entryCells(entry, puzzle.size)
+                                                    }.takeIf { it >= 0 } ?: puzzle.entries.indexOfFirst { index in entryCells(it, puzzle.size) }
+                                                    if (match >= 0) selectEntry(match)
+                                                    selectedCell = index
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (isOpen) Text(entered[index]?.toString() ?: "", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = ink)
+                                        }
                                     }
                                 }
                             }
