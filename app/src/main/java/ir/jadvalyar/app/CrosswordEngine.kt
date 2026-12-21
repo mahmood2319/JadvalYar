@@ -163,15 +163,16 @@ object CrosswordEngine {
 
         val remaining = words.filterNot { it.word == first.word }.toMutableList()
         // Keep a generous amount of blank space for solving, with fewer entries.
+        // Keep substantially more playable (white) cells and reduce black squares.
         val maxWords = when {
-            size <= 11 -> 7
-            size <= 13 -> 9
-            else -> 11
+            size <= 11 -> 14
+            size <= 13 -> 18
+            else -> 22
         }
         val maxFillRatio = when {
-            size <= 11 -> 0.28
-            size <= 13 -> 0.31
-            else -> 0.34
+            size <= 11 -> 0.54
+            size <= 13 -> 0.58
+            else -> 0.62
         }
         val maxFilledCells = (size * size * maxFillRatio).toInt()
         var progress = true
