@@ -304,8 +304,6 @@ object CrosswordEngine {
     private fun occupiedCellCount(grid: Array<Array<Char?>>): Int =
         grid.sumOf { row -> row.count { it != null } }
 
-    private fun occupiedCellCount(solution: Array<Array<Char?>>): Int =
-        solution.sumOf { row -> row.count { it != null } }
 
     private fun normalize(value: String): String =
         value.replace("‌", "").replace("ي", "ی").replace("ك", "ک").trim()
