@@ -162,16 +162,16 @@ object CrosswordEngine {
         placed += Placement(size / 2, firstCol, WordDirection.ACROSS, first, 0, 0)
 
         val remaining = words.filterNot { it.word == first.word }.toMutableList()
-        // Keep traditional crosswords airy instead of filling nearly every cell.
+        // Keep a generous amount of blank space for solving, with fewer entries.
         val maxWords = when {
-            size <= 11 -> 10
-            size <= 13 -> 14
-            else -> 18
+            size <= 11 -> 7
+            size <= 13 -> 9
+            else -> 11
         }
         val maxFillRatio = when {
-            size <= 11 -> 0.42
-            size <= 13 -> 0.46
-            else -> 0.48
+            size <= 11 -> 0.28
+            size <= 13 -> 0.31
+            else -> 0.34
         }
         val maxFilledCells = (size * size * maxFillRatio).toInt()
         var progress = true
