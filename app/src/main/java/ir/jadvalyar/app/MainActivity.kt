@@ -6,11 +6,18 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.*
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,6 +25,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.*
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -33,170 +42,180 @@ private val pale = Color(0xFFE9DFD0)
 
 @Composable
 fun JadvalYarScreen() {
-    var puzzle by remember { mutableStateOf(CrosswordEngine.generate()) }
+    var gridSize by remember { mutableIntStateOf(11) }
+    var difficulty by remember { mutableStateOf(PuzzleDifficulty.MEDIUM) }
+    var puzzle by remember { mutableStateOf(CrosswordEngine.generate(size = gridSize, difficulty = difficulty)) }
     var entered by remember { mutableStateOf<Map<Int, Char>>(emptyMap()) }
     var selectedCell by remember { mutableIntStateOf(0) }
     var selectedEntryIndex by remember { mutableIntStateOf(0) }
+    var answerInput by remember { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
     val activeEntry = puzzle.entries.getOrNull(selectedEntryIndex)
     val activeCells = remember(puzzle, selectedEntryIndex) {
         activeEntry?.let { entryCells(it, puzzle.size) }?.toSet() ?: emptySet()
     }
-    val startNumbers = remember(puzzle) {
-        puzzle.entries.associate { (it.row * puzzle.size + it.col) to it.number }
+    val cellSize = when (puzzle.size) { 11 -> 29.dp; 13 -> 25.dp; else -> 21.dp }
+
+    fun selectEntry(index: Int) {
+        if (index in puzzle.entries.indices) {
+            selectedEntryIndex = index
+            val entry = puzzle.entries[index]
+            selectedCell = entry.row * puzzle.size + entry.col
+            answerInput = entryCells(entry, puzzle.size).mapNotNull { entered[it] }.joinToString("")
+            keyboardController?.hide()
+        }
     }
-    val keyboard = listOf("ا","آ","ب","پ","ت","ث","ج","چ","ح","خ","د","ذ","ر","ز","ژ","س","ش","ص","ض","ط","ظ","ع","غ","ف","ق","ک","گ","ل","م","ن","و","ه","ی")
+
+    fun openAnswerKeyboard() {
+        if (activeEntry != null) {
+            answerInput = entryCells(activeEntry, puzzle.size).mapNotNull { entered[it] }.joinToString("")
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        }
+    }
 
     MaterialTheme(colorScheme = lightColorScheme(primary = ink, secondary = accent, background = paper)) {
-        Column(
-            Modifier.fillMaxSize().background(paper).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("جدول‌یار", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = ink)
-            Text("جدول فارسی ۱۵ × ۱۵  •  واژه‌های متقاطع", color = Color.DarkGray, fontSize = 13.sp)
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = {
-                    puzzle = CrosswordEngine.generate(seed = System.nanoTime())
-                    entered = emptyMap()
-                    selectedEntryIndex = 0
-                    selectedCell = 0
-                }, colors = ButtonDefaults.buttonColors(containerColor = accent)) {
-                    Text("جدول تازه")
-                }
-                OutlinedButton(onClick = { entered = emptyMap() }) { Text("پاک‌کردن جواب‌ها") }
-            }
-            Spacer(Modifier.height(12.dp))
+        Box(Modifier.fillMaxSize().background(paper)) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("جدول‌یار", fontSize = 27.sp, fontWeight = FontWeight.Bold, color = ink)
+                Text("جدول واژه‌های متقاطع فارسی", color = Color.DarkGray, fontSize = 12.sp)
+                Spacer(Modifier.height(8.dp))
 
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(10.dp)) {
-                Column(Modifier.padding(7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    for (r in 0 until puzzle.size) {
-                        Row {
-                            for (c in 0 until puzzle.size) {
-                                val index = r * puzzle.size + c
-                                val solutionCell = puzzle.solution[r][c]
-                                val isOpen = solutionCell != null
-                                val isSelected = index == selectedCell
-                                val inWord = index in activeCells
-                                val shown = entered[index]?.toString() ?: ""
-                                Box(
-                                    Modifier.size(21.dp).padding(0.45.dp)
-                                        .background(
-                                            when {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("اندازه", color = ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    listOf(11, 13, 15).forEach { size ->
+                        FilterChip(selected = gridSize == size, onClick = {
+                            gridSize = size
+                            puzzle = CrosswordEngine.generate(size = size, difficulty = difficulty)
+                            entered = emptyMap(); selectedEntryIndex = 0; selectedCell = 0; answerInput = ""
+                            keyboardController?.hide()
+                        }, label = { Text("$size×$size") })
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("سختی", color = ink, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    PuzzleDifficulty.values().forEach { level ->
+                        FilterChip(selected = difficulty == level, onClick = {
+                            difficulty = level
+                            puzzle = CrosswordEngine.generate(size = gridSize, difficulty = level)
+                            entered = emptyMap(); selectedEntryIndex = 0; selectedCell = 0; answerInput = ""
+                            keyboardController?.hide()
+                        }, label = { Text(level.label) })
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = {
+                        puzzle = CrosswordEngine.generate(size = gridSize, difficulty = difficulty, seed = System.nanoTime())
+                        entered = emptyMap(); selectedEntryIndex = 0; selectedCell = 0; answerInput = ""
+                        keyboardController?.hide()
+                    }, colors = ButtonDefaults.buttonColors(containerColor = accent)) { Text("جدول تازه") }
+                    OutlinedButton(onClick = { entered = emptyMap(); answerInput = "" }) { Text("پاک‌کردن جواب‌ها") }
+                }
+                Spacer(Modifier.height(8.dp))
+
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(10.dp)) {
+                    Column(Modifier.padding(5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        for (r in 0 until puzzle.size) {
+                            Row {
+                                for (c in 0 until puzzle.size) {
+                                    val index = r * puzzle.size + c
+                                    val isOpen = puzzle.solution[r][c] != null
+                                    val isSelected = index == selectedCell
+                                    val inWord = index in activeCells
+                                    Box(
+                                        Modifier.size(cellSize).padding(0.5.dp)
+                                            .background(when {
                                                 !isOpen -> ink
                                                 isSelected -> Color(0xFFFFD58A)
                                                 inWord -> Color(0xFFFFF0D5)
                                                 else -> Color.White
-                                            }
-                                        )
-                                        .border(0.45.dp, Color(0xFFB9B2A8))
-                                        .clickable(enabled = isOpen) {
-                                            selectedCell = index
-                                            val match = puzzle.entries.indexOfFirst { entry ->
-                                                entry.direction == activeEntry?.direction && index in entryCells(entry, puzzle.size)
-                                            }.takeIf { it >= 0 } ?: puzzle.entries.indexOfFirst { index in entryCells(it, puzzle.size) }
-                                            if (match >= 0) selectedEntryIndex = match
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    if (isOpen) {
-                                        Text(shown, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = ink)
-                                        val number = startNumbers[index]
-                                        if (number != null) {
-                                            Text(
-                                                number.toString(),
-                                                modifier = Modifier.align(Alignment.TopStart).padding(start = 1.dp),
-                                                fontSize = 5.sp,
-                                                color = Color.Gray,
-                                                lineHeight = 6.sp
-                                            )
-                                        }
+                                            })
+                                            .border(0.5.dp, Color(0xFFB9B2A8))
+                                            .clickable(enabled = isOpen) {
+                                                selectedCell = index
+                                                val match = puzzle.entries.indexOfFirst { entry ->
+                                                    entry.direction == activeEntry?.direction && index in entryCells(entry, puzzle.size)
+                                                }.takeIf { it >= 0 } ?: puzzle.entries.indexOfFirst { index in entryCells(it, puzzle.size) }
+                                                if (match >= 0) selectEntry(match)
+                                                selectedCell = index
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (isOpen) Text(entered[index]?.toString() ?: "", fontSize = if (puzzle.size == 11) 14.sp else 11.sp, fontWeight = FontWeight.Bold, color = ink)
                                     }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            Spacer(Modifier.height(12.dp))
-            Text("سرنخ انتخاب‌شده", color = ink, fontWeight = FontWeight.Bold)
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = pale)
-            ) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(
-                        activeEntry?.let { "${it.number}. ${if (it.direction == WordDirection.ACROSS) "افقی" else "عمودی"}" } ?: "سرنخی موجود نیست",
-                        color = accent,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(activeEntry?.clue ?: "برای این جدول هنوز واژه‌ای چیده نشده است.", color = ink)
+                Spacer(Modifier.height(9.dp))
+                Text("سرنخ انتخاب‌شده", color = ink, fontWeight = FontWeight.Bold)
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = pale)) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text(activeEntry?.let { "${it.number}. ${if (it.direction == WordDirection.ACROSS) "افقی" else "عمودی"}" } ?: "سرنخی موجود نیست", color = accent, fontWeight = FontWeight.Bold)
+                        Text(activeEntry?.clue ?: "برای این جدول هنوز واژه‌ای چیده نشده است.", color = ink)
+                    }
                 }
-            }
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = { openAnswerKeyboard() }, enabled = activeEntry != null, colors = ButtonDefaults.buttonColors(containerColor = ink)) {
+                        Text("نوشتن پاسخ")
+                    }
+                    OutlinedButton(onClick = {
+                        if (activeEntry != null) {
+                            val cells = entryCells(activeEntry, puzzle.size)
+                            entered = entered - cells.toSet()
+                            answerInput = ""
+                            selectedCell = cells.first()
+                        }
+                    }, enabled = activeEntry != null) { Text("پاک‌کردن این پاسخ") }
+                }
 
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = activeEntry?.direction == WordDirection.ACROSS,
-                    onClick = { selectDirection(puzzle, selectedCell, WordDirection.ACROSS) { selectedEntryIndex = it } },
-                    label = { Text("افقی") }
-                )
-                FilterChip(
-                    selected = activeEntry?.direction == WordDirection.DOWN,
-                    onClick = { selectDirection(puzzle, selectedCell, WordDirection.DOWN) { selectedEntryIndex = it } },
-                    label = { Text("عمودی") }
-                )
-                OutlinedButton(onClick = {
-                    entered = entered - selectedCell
-                }) { Text("حذف حرف") }
-            }
-
-            Spacer(Modifier.height(8.dp))
-            Text("همه سرنخ‌ها  •  ${puzzle.entries.size} واژه", color = ink, fontWeight = FontWeight.Bold)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text("افقی", color = accent, fontWeight = FontWeight.Bold)
-                    puzzle.entries.filter { it.direction == WordDirection.ACROSS }.forEach { entry ->
-                        ClueLine(entry, selectedEntryIndex, puzzle) {
-                            selectedEntryIndex = puzzle.entries.indexOf(entry)
-                            selectedCell = entry.row * puzzle.size + entry.col
+                Spacer(Modifier.height(8.dp))
+                Text("همه سرنخ‌ها • ${puzzle.entries.size} واژه", color = ink, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("افقی", color = accent, fontWeight = FontWeight.Bold)
+                        puzzle.entries.filter { it.direction == WordDirection.ACROSS }.forEach { entry ->
+                            ClueLine(entry, selectedEntryIndex, puzzle) { selectEntry(puzzle.entries.indexOf(entry)) }
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("عمودی", color = accent, fontWeight = FontWeight.Bold)
+                        puzzle.entries.filter { it.direction == WordDirection.DOWN }.forEach { entry ->
+                            ClueLine(entry, selectedEntryIndex, puzzle) { selectEntry(puzzle.entries.indexOf(entry)) }
                         }
                     }
                 }
-                Column(Modifier.weight(1f)) {
-                    Text("عمودی", color = accent, fontWeight = FontWeight.Bold)
-                    puzzle.entries.filter { it.direction == WordDirection.DOWN }.forEach { entry ->
-                        ClueLine(entry, selectedEntryIndex, puzzle) {
-                            selectedEntryIndex = puzzle.entries.indexOf(entry)
-                            selectedCell = entry.row * puzzle.size + entry.col
-                        }
-                    }
-                }
+                Spacer(Modifier.height(18.dp))
             }
 
-            Spacer(Modifier.height(10.dp))
-            Text("صفحه‌کلید فارسی", color = ink, fontWeight = FontWeight.Bold)
-            for (chunk in keyboard.chunked(7)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                    chunk.forEach { letter ->
-                        TextButton(
-                            onClick = {
-                                val entry = puzzle.entries.getOrNull(selectedEntryIndex)
-                                if (entry != null && selectedCell in entryCells(entry, puzzle.size)) {
-                                    entered = entered + (selectedCell to letter.first())
-                                    val cells = entryCells(entry, puzzle.size)
-                                    val next = cells.indexOf(selectedCell) + 1
-                                    if (next in cells.indices) selectedCell = cells[next]
-                                }
-                            },
-                            contentPadding = PaddingValues(horizontal = 3.dp, vertical = 0.dp),
-                            modifier = Modifier.weight(1f)
-                        ) { Text(letter, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
+            BasicTextField(
+                value = answerInput,
+                onValueChange = { raw ->
+                    val entry = puzzle.entries.getOrNull(selectedEntryIndex) ?: return@BasicTextField
+                    val cells = entryCells(entry, puzzle.size)
+                    val clean = raw.replace("‌", "").replace("ي", "ی").replace("ك", "ک")
+                    answerInput = clean.take(cells.size)
+                    val updated = entered.toMutableMap()
+                    cells.forEachIndexed { i, cell ->
+                        if (i < answerInput.length) updated[cell] = answerInput[i] else updated.remove(cell)
                     }
-                }
-            }
-            Text("پاسخ‌ها در خانه‌های سفید وارد می‌شوند؛ جدول تازه، چیدمان دیگری می‌سازد.", fontSize = 11.sp, color = Color.Gray)
-            Spacer(Modifier.height(20.dp))
+                    entered = updated
+                    val nextIndex = (answerInput.length).coerceAtMost(cells.lastIndex)
+                    selectedCell = cells[nextIndex]
+                },
+                modifier = Modifier.align(Alignment.BottomStart).size(1.dp).focusRequester(focusRequester),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
+                singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Color.Transparent, fontSize = 1.sp)
+            )
         }
     }
 }
@@ -206,7 +225,7 @@ private fun ClueLine(entry: ClueEntry, selectedIndex: Int, puzzle: CrosswordPuzz
     val index = puzzle.entries.indexOf(entry)
     Text(
         text = "${entry.number}. ${entry.clue}",
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp)
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 3.dp)
             .background(if (index == selectedIndex) Color(0xFFFFE7C2) else Color.Transparent, RoundedCornerShape(5.dp))
             .padding(horizontal = 4.dp, vertical = 3.dp),
         fontSize = 11.sp,
@@ -219,13 +238,3 @@ private fun entryCells(entry: ClueEntry, size: Int): List<Int> =
         (entry.row + if (entry.direction == WordDirection.DOWN) offset else 0) * size +
             entry.col + if (entry.direction == WordDirection.ACROSS) offset else 0
     }
-
-private fun selectDirection(
-    puzzle: CrosswordPuzzle,
-    cell: Int,
-    direction: WordDirection,
-    onSelected: (Int) -> Unit
-) {
-    val index = puzzle.entries.indexOfFirst { it.direction == direction && cell in entryCells(it, puzzle.size) }
-    if (index >= 0) onSelected(index)
-}
