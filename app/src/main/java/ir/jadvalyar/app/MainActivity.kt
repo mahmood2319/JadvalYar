@@ -144,9 +144,16 @@ fun JadvalYarScreen() {
                                                 .border(0.5.dp, Color(0xFFB9B2A8))
                                                 .clickable(enabled = isOpen) {
                                                     selectedCell = index
-                                                    val match = puzzle.entries.indexOfFirst { entry ->
-                                                        entry.direction == activeEntry?.direction && index in entryCells(entry, puzzle.size)
-                                                    }.takeIf { it >= 0 } ?: puzzle.entries.indexOfFirst { index in entryCells(it, puzzle.size) }
+                                                    val candidates = puzzle.entries.indices.filter { candidate ->
+                                                        index in entryCells(puzzle.entries[candidate], puzzle.size)
+                                                    }
+                                                    val currentIndex = candidates.indexOf(selectedEntryIndex)
+                                                    val match = when {
+                                                        candidates.isEmpty() -> -1
+                                                        candidates.size == 1 -> candidates.first()
+                                                        currentIndex >= 0 -> candidates[(currentIndex + 1) % candidates.size]
+                                                        else -> candidates.first()
+                                                    }
                                                     if (match >= 0) selectEntry(match)
                                                     selectedCell = index
                                                 },
