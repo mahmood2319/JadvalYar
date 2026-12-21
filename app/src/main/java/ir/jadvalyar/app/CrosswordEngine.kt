@@ -141,6 +141,17 @@ object CrosswordEngine {
     )
 
     fun generate(size: Int = 11, difficulty: PuzzleDifficulty = PuzzleDifficulty.MEDIUM, seed: Long = System.nanoTime()): CrosswordPuzzle {
+        // Generate several independent layouts and keep the one with the most
+        // genuinely playable (white) cells, rather than accepting the first sparse layout.
+        return (0 until 24).map { attempt ->
+            generateOnce(size, difficulty, seed + attempt * 104729L)
+        }.maxWithOrNull(
+            compareBy<CrosswordPuzzle> { occupiedCellCount(it.solution) }
+                .thenBy { it.entries.size }
+        ) ?: generateOnce(size, difficulty, seed)
+    }
+
+    private fun generateOnce(size: Int, difficulty: PuzzleDifficulty, seed: Long): CrosswordPuzzle {
         val random = Random(seed)
         val grid = Array(size) { arrayOfNulls<Char>(size) }
         val placed = mutableListOf<Placement>()
@@ -292,6 +303,9 @@ object CrosswordEngine {
 
     private fun occupiedCellCount(grid: Array<Array<Char?>>): Int =
         grid.sumOf { row -> row.count { it != null } }
+
+    private fun occupiedCellCount(solution: Array<Array<Char?>>): Int =
+        solution.sumOf { row -> row.count { it != null } }
 
     private fun normalize(value: String): String =
         value.replace("‌", "").replace("ي", "ی").replace("ك", "ک").trim()
